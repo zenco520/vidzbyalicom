@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+
+    <!-- Favicons -->
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=2" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=2" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon.png?v=2" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2" />
+    <!-- (İstersen) Web App renkleri -->
+    <meta name="theme-color" content="#0a0a0a" />
+    <meta name="color-scheme" content="dark light" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <title>VidzByAli</title>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script type="module" src="/src/main.jsx"></script>
+
+    <script>
+      (function () {
+        // Hangi eleman scroll ediyor? (belge mi, iç div mi?) Otomatik bul.
+        function getScrollParent(el) {
+          while (el) {
+            var style = getComputedStyle(el);
+            var oy = style.overflowY;
+            var can = /(auto|scroll)/.test(oy);
+            if (can && el.scrollHeight > el.clientHeight) return el;
+            el = el.parentElement;
+          }
+          return document.scrollingElement || document.documentElement;
+        }
+
+        // rAF ile pürüzsüz kaydırma (tarayıcı ayarlarından bağımsız)
+        function smooth(container, to, ms) {
+          var start = container === document.documentElement
+            ? (document.scrollingElement || document.documentElement).scrollTop
+            : container.scrollTop;
+          var diff = to - start;
+          if (!diff) return;
+          var t0 = performance.now();
+          var ease = function (t) { return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3)/2; };
+
+          function frame(t) {
+            var p = Math.min(1, (t - t0) / ms);
+            var y = Math.round(start + diff * ease(p));
+            if (container === document.documentElement) {
+              (document.scrollingElement || document.documentElement).scrollTop = y;
+            } else {
+              container.scrollTop = y;
+            }
+            if (p < 1) requestAnimationFrame(frame);
+          }
+          requestAnimationFrame(frame);
+        }
+
+        // Tüm sayfa içi linklere uygula
+        document.addEventListener("click", function (e) {
+          var a = e.target.closest('a[href^="#"]');
+          if (!a) return;
+
+          var href = a.getAttribute("href");   // "#services"
+          var id = href.slice(1);              // "services"
+          if (!id) return;
+
+          var target = document.getElementById(id);
+          if (!target) return;
+
+          // Varsayılan ani atlamayı durdur
+          e.preventDefault();
+
+          // Sticky header yüksekliği kadar ofset
+          var header = document.querySelector("header");
+          var offset = (header ? header.offsetHeight : 0) + 12;
+
+          // Scroll eden gerçek kapsayıcıyı bul
+          var container = getScrollParent(target);
+
+          // Hedef koordinatı
+          var currentTop = container === document.documentElement
+            ? window.pageYOffset
+            : container.scrollTop;
+          var targetTop = target.getBoundingClientRect().top + currentTop - offset;
+
+          // Yumuşak kaydır
+          smooth(container, targetTop, 650);
+
+          try { history.replaceState(null, "", href); } catch (err) {}
+        });
+      })();
+    </script>
+  </body>
+</html>
