@@ -45,7 +45,10 @@ const CONTACT = {
 };
 
 // === Ayarlanabilir boşluklar ===
-const HERO_TOP_EXTRA = 65; // px
+// === Ayarlanabilir boşluklar ===
+const HERO_TOP_EXTRA =
+  typeof window !== "undefined" && window.innerWidth < 768 ? 30 : 65; 
+// mobilde 30px, masaüstünde 65px
 const ANCHOR_GAP = 12; // px
 
 // PÜRÜZSÜZ KAYDIRMA (rAF)
@@ -714,29 +717,44 @@ export default function VidzByAli() {
   }
 
 /** ====== Portföy CAROUSEL: yumuşak, sürekli (marquee) kaydırma ====== */
-const PORTF_SPEED_PX_PER_MS = 0.05; // 0.05 çok yavaş — 0.3 hızlı (istersen değiştir)
+/** ====== Portföy CAROUSEL: yumuşak, sürekli (marquee) kaydırma ====== */
+const PORTF_SPEED_PX_PER_MS = 0.05; // 0.05 çok yavaş — 0.3 hızlı
 
 useEffect(() => {
   const el = portScrollRef.current;
   if (!el) return;
 
   let paused = false;
+
+  // --- Duraklatma tetikleyicileri (mouse + touch + görünürlük) ---
   const onEnter = () => (paused = true);
   const onLeave = () => (paused = false);
+  const onTouchStart = () => (paused = true);
+  const onTouchEnd = () => (paused = false);
+  const onVisibility = () => { paused = document.hidden; };
+
   el.addEventListener("mouseenter", onEnter);
   el.addEventListener("mouseleave", onLeave);
+  el.addEventListener("touchstart", onTouchStart, { passive: true });
+  el.addEventListener("touchend", onTouchEnd, { passive: true });
+  el.addEventListener("touchcancel", onTouchEnd, { passive: true });
+  document.addEventListener("visibilitychange", onVisibility);
 
   let raf = 0;
   let last = performance.now();
+
+  // Mobile’da biraz daha hızlı akıt
+  const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
+  const SPEED = (isMobile ? 1.4 : 1) * PORTF_SPEED_PX_PER_MS; // kat sayı ile hızlandır
 
   const loop = (t) => {
     const dt = t - last;
     last = t;
 
     if (!paused) {
-      const dx = PORTF_SPEED_PX_PER_MS * dt;
-      el.scrollLeft += dx;
+      el.scrollLeft += SPEED * dt;
 
+      // İçeriği iki kez render ettiğimiz için yarı genişlikte sar
       const half = el.scrollWidth / 2;
       if (el.scrollLeft >= half) el.scrollLeft -= half;
     }
@@ -746,12 +764,27 @@ useEffect(() => {
 
   raf = requestAnimationFrame(loop);
 
+  // Boyut / yön değişiminde sıfırlama
+  const onResize = () => {
+    el.scrollLeft = 0;
+    last = performance.now();
+  };
+  window.addEventListener("resize", onResize);
+  window.addEventListener("orientationchange", onResize);
+
   return () => {
     cancelAnimationFrame(raf);
     el.removeEventListener("mouseenter", onEnter);
     el.removeEventListener("mouseleave", onLeave);
+    el.removeEventListener("touchstart", onTouchStart);
+    el.removeEventListener("touchend", onTouchEnd);
+    el.removeEventListener("touchcancel", onTouchEnd);
+    document.removeEventListener("visibilitychange", onVisibility);
+    window.removeEventListener("resize", onResize);
+    window.removeEventListener("orientationchange", onResize);
   };
-}, [projects]); // KATEGORİ KALDIRILDI → sadece projects'a bağlı
+}, [projects]);
+
 
   /** ====== Politikalar için modal state ====== */
   const [policyType, setPolicyType] = useState(null); // 'gizlilik' | 'kvkk' | 'cerez' | null
@@ -1067,10 +1100,12 @@ useEffect(() => {
           const renderList = [...shown, ...shown]; // loop için iki kat
 
           return (
-            <div
-              ref={portScrollRef}
-              className="relative -mx-4 px-4 overflow-hidden flex gap-6 no-scrollbar"
-            >
+           <div
+  ref={portScrollRef}
+  className="relative -mx-4 px-4 overflow-x-auto flex gap-6 no-scrollbar scroll-smooth"
+  style={{ WebkitOverflowScrolling: "touch", overscrollBehaviorX: "contain" }}
+>
+
               {renderList.map((p, i) => (
                 <div
                   key={(p.url || p.id || "v") + "-" + i}
